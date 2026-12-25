@@ -144,7 +144,7 @@ only as a NixOS module; its sole consumer in this repository, `lldap-reconcile`,
 ```nix
 {
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-  inputs.nixiam.url = "git+https://git.corbet.ch/corbet-nix/nixiam-corbet-ch.git";
+  inputs.nixiam.url = "git+https://git.corbet.ch/corbet-nix/nixiam.git";
 
   outputs = { self, nixpkgs, nixiam }: {
     nixosConfigurations.host-a = nixpkgs.lib.nixosSystem {
