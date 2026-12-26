@@ -188,18 +188,20 @@ let
 
     # ── auth: POST /auth/simple/login -> {token}. See this module's header for exactly where
     # this endpoint and its request/response shape were learned (lldap's own bootstrap.sh). ────
-    login_body=$(jq -n --arg u "$ADMINUSER" --arg p "$PASSWORD" '{username:$u,password:$p}')
-    if ! curl -fsS --max-time 20 -X POST "$API/auth/simple/login" \
-          -H 'Content-Type: application/json' -d "$login_body" -o "$AUTH_F"; then
+    # Neither the password nor the token is ever an argument: arguments are readable by every user of the machine in /proc.
+    # `printf` is a shell builtin, so both go to jq and curl over a pipe.
+    if ! printf '%s' "$PASSWORD" | jq -Rs --arg u "$ADMINUSER" '{username:$u,password:.}' \
+         | curl -fsS --max-time 20 -X POST "$API/auth/simple/login" \
+             -H 'Content-Type: application/json' -d @- -o "$AUTH_F"; then
       skip "POST $API/auth/simple/login failed -- lldap not reachable yet, or credential wrong"
     fi
-    unset PASSWORD login_body
+    unset PASSWORD
     TOKEN=$(jq -r '.token // empty' "$AUTH_F")
     [ -n "$TOKEN" ] || skip "no .token in login response -- credential likely wrong"
 
     gql() { # $1 = JSON request body, $2 = output file
-      curl -fsS --max-time 20 -X POST "$API/api/graphql" \
-        -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+      printf 'Authorization: Bearer %s\n' "$TOKEN" | curl -fsS --max-time 20 -X POST "$API/api/graphql" \
+        -H @- -H 'Content-Type: application/json' \
         -d "$1" -o "$2"
     }
 

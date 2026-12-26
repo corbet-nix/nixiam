@@ -180,4 +180,7 @@ in
   inherit modules-evaluate eval-tests;
   cert-expiry = import ./cert-expiry.nix { inherit pkgs lib; };
   bao-leaf-image = import ./bao-leaf-image.nix { inherit pkgs lib; };
+  lldap-reconcile-secrets = import ./lldap-reconcile-secrets.nix {
+    inherit pkgs helpers fixtures lldapReconcileModule;
+  };
 }
