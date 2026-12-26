@@ -2,7 +2,8 @@
 # checks/lldap-reconcile-secrets.nix
 #
 # Runs the rendered reconcile script against a stand-in `curl` which records its arguments and its standard input, and holds it
-# to one rule: the admin password and the session token never appear among the arguments (/proc shows those to every user).
+# to two rules: the admin password and the session token never appear among the arguments (/proc shows those to every user),
+# and both arrive unchanged, also with quotes, spaces or a line break in them.
 {
   pkgs,
   helpers,
@@ -36,14 +37,17 @@ pkgs.runCommand "nixiam-check-lldap-reconcile-secrets" { inherit script; } ''
     esac
     shift
   done
-  [ -z "$stdin" ] || cat >> /build/stdin.log
+  if [ -n "$stdin" ]; then
+    cat > /build/stdin.tmp
+    if grep -q '^Authorization: ' /build/stdin.tmp; then cat /build/stdin.tmp >> /build/headers.log; else cat /build/stdin.tmp > /build/login.json; fi
+  fi
   case $out in
     "") ;;
-    *) printf '%s' '{"token":"tok-secret","data":{"users":[{"id":"admin","groups":[]}],"groups":[]}}' > "$out" ;;
+    *) printf '%s' '{"token":"tok-secret \"q\" \u0027s x","data":{"users":[{"id":"admin","groups":[]}],"groups":[]}}' > "$out" ;;
   esac
   CURL
   chmod +x bin/curl
-  printf 'pw-secret\n' > password
+  printf '%s\n' 'pw-secret "double" '"'single'"'  two  spaces \ $HOME `id`' 'second line -@x ' > password
   # the script puts its own tool directory first on PATH: the stand-in goes before it
   sed 's|^ *export PATH=|export PATH=/build/bin:|' "$script" > run.sh
   grep -q '^export PATH=/build/bin:' run.sh
@@ -52,7 +56,10 @@ pkgs.runCommand "nixiam-check-lldap-reconcile-secrets" { inherit script; } ''
   grep -q 'auth/simple/login' args.log
   grep -q 'api/graphql' args.log
   if grep -E 'pw-secret|tok-secret' args.log; then echo "FAIL: a secret is an argument of curl"; exit 1; fi
-  grep -q '"password": *"pw-secret"' stdin.log
-  grep -qx 'Authorization: Bearer tok-secret' stdin.log
+  # the file's trailing line break is not part of the password (as before); everything else is
+  ${pkgs.jq}/bin/jq -j .password login.json > got
+  printf '%s' "$(cat password)" > want
+  cmp want got || { echo "FAIL: the password did not arrive unchanged"; cat login.json; exit 1; }
+  grep -qxF "Authorization: Bearer tok-secret \"q\" 's x" headers.log
   touch $out
 ''
