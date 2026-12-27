@@ -109,7 +109,6 @@
 
       lib = {
         certExpiry = import ./lib/cert-expiry.nix;
-        baoLeafImage = import ./lib/bao-leaf-image.nix;
       };
 
       checks = forAllSystems (

@@ -21,7 +21,6 @@ one `nixiam.*` option namespace:
 - the OpenBao server and `bao`, the upstream release fetched by version and checksum (`packages.<system>.openbao`);
 - the static declarative LLDAP applier (`lldapdecl`), fetched by version and checksum from `corbet-infra/chqu` (`packages.x86_64-linux.lldapdecl`);
 - a certificate and credential expiry checker (`lib.certExpiry`);
-- a minimal non-root OCI image builder (`lib.baoLeafImage`) for jobs that request or renew TLS leaf certificates from an OpenBao PKI mount;
 - internal CA root trust installation (`nixosModules."ca-trust"`, `systemManagerModules."ca-trust"`) for NixOS (`security.pki.certificateFiles`) and Arch/system-manager (`p11-kit` trust-source anchors);
 - SSH authorized_keys convergence (`systemManagerModules."authorized-keys"`) for Arch/system-manager via systemd-tmpfiles `f+` rules.
 
@@ -74,11 +73,9 @@ nixiam/
     lldapdecl/                   # package.nix: the declarative LLDAP applier from corbet-infra/chqu, static musl binary fetched by version and checksum
   lib/
     cert-expiry.nix              # certificate and credential expiry checker
-    bao-leaf-image.nix           # minimal non-root OpenBao PKI leaf-certificate OCI image builder
   checks/
     default.nix                  # modules-evaluate and eval-tests
     cert-expiry.nix              # fixture checks for lib.certExpiry
-    bao-leaf-image.nix           # eval-time checks for lib.baoLeafImage
     ca-trust.nix                 # eval-time checks for nixiam.caTrust
     authorized-keys.nix          # eval-time checks for nixiam.authorizedKeys
     fixtures.nix                 # shared fixtures
@@ -125,11 +122,9 @@ nixiam/
 | `packages.<system>.openbao` | `pkgs/openbao/`: the OpenBao server and `bao`, the upstream release (static, web UI inside), fetched by version and checksum; nothing is compiled |
 | `packages.x86_64-linux.lldapdecl` | `pkgs/lldapdecl/`: the declarative LLDAP applier from `corbet-infra/chqu`, static musl binary fetched by version and checksum; nothing is compiled |
 | `lib.certExpiry` | `lib/cert-expiry.nix`: certificate and credential expiry checker |
-| `lib.baoLeafImage` | `lib/bao-leaf-image.nix`: minimal non-root OCI image builder for OpenBao PKI leaf-certificate jobs |
 | `checks.<system>.modules-evaluate` | full NixOS evaluation of every exported module |
 | `checks.<system>.eval-tests` | evaluation-time test groups |
 | `checks.<system>.cert-expiry` | fixture checks for `lib.certExpiry` |
-| `checks.<system>.bao-leaf-image` | eval-time checks for `lib.baoLeafImage` |
 | `formatter.<system>` | `nixfmt-rfc-style` |
 
 The supported systems are `x86_64-linux` and `aarch64-linux`. The flake has no
@@ -473,10 +468,8 @@ On system-manager/Arch, when `enable = true`, this module generates `f+` systemd
 ## Checks and tests
 
 All checks are evaluation-time. Nothing starts `lldap`, binds a port, performs an OIDC round
-trip, or runs the reconciler script. The four `checks.<system>` outputs are:
+trip, or runs the reconciler script. The three `checks.<system>` outputs are:
 - `cert-expiry` runs fixture checks for `lib.certExpiry`.
-- `bao-leaf-image` verifies `lib.baoLeafImage` defaults, `name`/`tag` overrides, and clean derivation evaluation.
-
 - `modules-evaluate` composes every value of `nixosModules` together with
   `examples/host/configuration.nix` in one NixOS evaluation and forces
   `system.build.toplevel.drvPath`; it does not build the system. A type error, a failed
